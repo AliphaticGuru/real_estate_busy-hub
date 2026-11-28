@@ -135,4 +135,6 @@ return [
 
     'trusted_proxies' => env('TRUSTED_PROXIES', '172.28.0.10'),
 
+    'admin_email' => env('ADMIN_EMAIL'),
+
 ];

@@ -36,21 +36,43 @@ class AppCreateAdminCommand extends Command
             : $this->prompt('Administrator name');
 
         $email = $this->option('force')
-            ? (string) config('app.admin_email', 'admin@busyhub.test')
-            : $this->prompt('Administrator email');
+            ? (string) config('app.admin_email')
+            : (string) $this->prompt('Administrator email');
 
-        $password = $this->option('force')
-            ? Hash::make(Str::random(12))
-            : ($this->confirm('Generate a strong password?') ? Hash::make(Str::random(12)) : Hash::make($this->secret('Administrator password')));
+        if ($email === '' || str_contains($email, '@busyhub.test')) {
+            $this->error('ADMIN_EMAIL must be set and must not use the seeded @busyhub.test domain.');
+
+            return self::FAILURE;
+        }
+
+        if (User::where('email', $email)->exists()) {
+            $this->error('A user with that email already exists.');
+
+            return self::FAILURE;
+        }
+
+        $plainPassword = $this->option('force')
+            ? (string) env('ADMIN_PASSWORD')
+            : ($this->confirm('Generate a strong password?') ? '' : (string) $this->secret('Administrator password'));
+
+        $generated = $plainPassword === '';
+
+        if ($generated) {
+            $plainPassword = Str::random(24);
+        }
 
         $user = User::create([
             'name' => $name,
             'email' => $email,
-            'password' => $password,
+            'password' => Hash::make($plainPassword),
             'email_verified_at' => now(),
         ]);
 
         $user->assignRole(RoleName::SuperAdmin);
+
+        if ($generated) {
+            $this->warn('Generated admin password (shown once): '.$plainPassword);
+        }
 
         $this->info('Super admin created successfully.');
 

@@ -16,15 +16,37 @@ class AppCreateAdminCommandTest extends TestCase
         $this->artisan('app:create-admin', ['--no-interaction' => true])
             ->assertExitCode(1);
 
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_force_requires_an_admin_email(): void
+    {
+        config(['app.admin_email' => null]);
+
+        $this->artisan('app:create-admin', ['--force' => true])->assertExitCode(1);
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_force_refuses_the_seeded_demo_domain(): void
+    {
+        config(['app.admin_email' => 'admin@busyhub.test']);
+
+        $this->artisan('app:create-admin', ['--force' => true])->assertExitCode(1);
+
         $this->assertDatabaseMissing('users', ['email' => 'admin@busyhub.test']);
     }
 
-    public function test_admin_command_creates_a_super_admin_with_force(): void
+    public function test_force_creates_a_super_admin_with_a_generated_password(): void
     {
+        config(['app.admin_email' => 'owner@example.com']);
+        putenv('ADMIN_PASSWORD');
+
         $this->artisan('app:create-admin', ['--force' => true])
+            ->expectsOutputToContain('Generated admin password')
             ->assertExitCode(0);
 
-        $user = User::where('email', 'admin@busyhub.test')->first();
+        $user = User::where('email', 'owner@example.com')->first();
 
         $this->assertNotNull($user);
         $this->assertTrue($user->hasRole(RoleName::SuperAdmin));
