@@ -103,6 +103,46 @@ class AppPreLaunchCheckCommandTest extends TestCase
         $this->artisan('prelaunch:check')->assertExitCode(1);
     }
 
+    public function test_demo_profile_warns_about_relaxed_settings_but_passes(): void
+    {
+        $this->app->detectEnvironment(static fn (): string => 'production');
+        $this->safeProductionConfig();
+        config([
+            'database.connections.migrate.host' => 'direct-db',
+            'database.connections.migrate.database' => 'busy_hub',
+            'database.connections.migrate.username' => 'busyhub',
+            'app.trusted_proxies' => '*',
+            'queue.default' => 'sync',
+            'mail.default' => 'log',
+            'app.url' => 'http://localhost:8080',
+            'session.secure' => false,
+        ]);
+
+        $this->artisan('prelaunch:check', ['--profile' => 'demo'])
+            ->expectsOutputToContain('TRUSTED_PROXIES="*"')
+            ->expectsOutputToContain('QUEUE_CONNECTION=sync')
+            ->expectsOutputToContain('MAIL_MAILER is not SMTP')
+            ->assertExitCode(0);
+    }
+
+    public function test_demo_profile_fails_without_a_migration_connection(): void
+    {
+        $this->app->detectEnvironment(static fn (): string => 'production');
+        $this->safeProductionConfig();
+        config([
+            'database.connections.migrate.host' => null,
+            'database.connections.migrate.database' => null,
+            'database.connections.migrate.username' => null,
+        ]);
+
+        $this->artisan('prelaunch:check', ['--profile' => 'demo'])->assertExitCode(1);
+    }
+
+    public function test_an_unknown_profile_is_rejected(): void
+    {
+        $this->artisan('prelaunch:check', ['--profile' => 'staging'])->assertExitCode(1);
+    }
+
     /**
      * The configuration values an approved production launch must have.
      */

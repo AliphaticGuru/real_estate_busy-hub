@@ -97,6 +97,28 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'options' => [
+                // Transaction poolers (e.g. PgBouncer in transaction mode) need
+                // client-side prepared statements disabled. Defaults to secure
+                // native prepares for direct connections.
+                \PDO::ATTR_EMULATE_PREPARES => filter_var(env('DB_EMULATE_PREPARES', false), FILTER_VALIDATE_BOOLEAN),
+            ],
+        ],
+
+        // Migrations use a direct connection, never the transaction pooler.
+        'migrate' => [
+            'driver' => 'pgsql',
+            'url' => env('DB_MIGRATE_URL'),
+            'host' => env('DB_MIGRATE_HOST'),
+            'port' => env('DB_MIGRATE_PORT', '5432'),
+            'database' => env('DB_MIGRATE_DATABASE'),
+            'username' => env('DB_MIGRATE_USERNAME'),
+            'password' => env('DB_MIGRATE_PASSWORD', ''),
+            'charset' => env('DB_MIGRATE_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_MIGRATE_SSLMODE', 'require'),
         ],
 
         'sqlsrv' => [
