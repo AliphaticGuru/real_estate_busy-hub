@@ -42,6 +42,9 @@
             </div>
         </div>
 
+        <!-- Theme button: visible in the nav bar at every width. -->
+        <x-theme-toggle variant="nav" />
+
         @auth
             <!-- Avatar menu for authenticated users -->
             <div class="flex items-center">
@@ -88,8 +91,6 @@
             </div>
         @endauth
 
-        <!-- Theme button: visible in the nav bar at every width. -->
-        <x-theme-toggle variant="nav" />
 
         <!-- Hamburger -->
         <button
