@@ -53,6 +53,12 @@ Raw output:
 Failed: Error occured while trying to run command, error: No CLI context present. Create context with 'northflank login'
 ```
 
+### Provider-pricing caveats (all **unverified**)
+
+- The behaviour of the **Sandbox** at the **$20 monthly pool** is undocumented in the pricing snapshots we found (what is throttled, slept, or billed after the pool is spent). Treat all Sandbox limits as **unverified** until checked in the dashboard.
+- A **card requirement** is disputed between two snapshots of the pricing page (one shows a card required to activate, the other does not). **Unverified** — do not assume either.
+- The **Postgres disk minimum is claimed as 4 GiB** in one snapshot, which conflicts with the 1 GB proposal below. **Unverified** until checked in the dashboard; the disk size is therefore a parameter with both options costed in section 5.
+
 No `NORTHFLANK_*` / `NF_*` variables were present in the environment. Therefore:
 
 - Access to team `aliphaticsirajs-team` and project `default` is **unverified**.
@@ -92,13 +98,25 @@ Raw samples for 512m: `64.86MiB / 512MiB (12.67%)`, `64.98MiB (12.69%)`, `65.36M
 ### Service
 
 - One service built from the repository `Dockerfile`, target **`demo`**, context repo root, listening on `$PORT` (default 8080). Host ingress terminates TLS; the image runs plain HTTP only.
-- Health check: HTTP GET **`/up`** (Laravel health route, returns 200 after release script/migrations/caches and process start).
+- Health check: HTTP GET **`/up`** (Laravel health route, returns 200 after release script/migrations/caches and process start). Set the healthcheck **start period to at least 120 s**: locally the release script plus process start reached `/up` in **32 s at 0.2 vCPU** and **82 s at 0.1 vCPU**; a 120 s start period avoids a false unhealthy/restart loop during a cold start. The 120 s value is a local-measurement recommendation; the provider's configurable minimum is **unverified**.
 - Start command: image `ENTRYPOINT /usr/local/bin/release.sh` (prelaunch demo check → `migrate --force --database=migrate` → cache config/routes/views → supervisord). Do not override it.
 - Resources: 0.2 vCPU / 512 MB starting point (local measurement above); scale only from observed metrics.
 
+### Deploys cause about a minute of downtime on the Sandbox: when to deploy
+
+**Unverified** provider behaviour. Local cold starts were 32 s (0.2 vCPU) and 82 s (0.1 vCPU), so a replacement container is expected to be unavailable for roughly a minute while migrations, caches and process start complete. Until the host's rollout behaviour is verified in the dashboard/CLI:
+
+- Deploy outside peak viewing hours and avoid deploying while an inquiry or verification email is being submitted (`QUEUE_CONNECTION=sync` sends inline).
+- Announce maintenance if a demo link will be shared during the deploy window.
+- Prefer image pulls over host-side rebuilds (see section on image delivery) to keep the window near the measured cold-start time.
+- Watch `/up` after deploy; do not assume "deploy finished" means "application healthy".
+
 ### Postgres addon
 
-- One managed Postgres addon. Smallest sensible disk: **1 GB** — the local dump is ~51 KB gzipped, seven days of encrypted backups plus WAL and modest listing/inquiry growth fit comfortably; start small and grow from measured usage. **Unverified**: exact addon plan sizes and whether 1 GB is available on the free pool.
+- One managed Postgres addon. Treat disk size as a **parameter `D`**:
+  - **`D = 1 GB` (proposal)** — the local dump is ~51 KB gzipped, so seven days of encrypted backups, WAL and modest listing/inquiry growth fit comfortably. **Unverified**: this option conflicts with the claimed 4 GiB minimum below.
+  - **`D = 4 GiB` (claimed minimum)** — from one pricing-page snapshot; use this if the dashboard confirms the minimum. **Unverified**.
+  - Cost is linear at $0.11657/GB-month: `D=1` ≈ **$0.12/mo**, `D=4` ≈ **$0.47/mo** (difference ≈ **$0.35/mo**). Both are costed in section 5.
 - Connect with `DB_HOST`/`DB_PORT`/`DB_DATABASE`/`DB_USERNAME`/`DB_PASSWORD` from the addon's generated credentials. Migrations use `DB_MIGRATE_*` (direct session, `DB_MIGRATE_SSLMODE=require`).
 - `DB_EMULATE_PREPARES`: start `false`; set `true` only if the addon exposes a transaction pooler. **Unverified** whether this addon uses pooling.
 
@@ -114,6 +132,26 @@ Raw samples for 512m: `64.86MiB / 512MiB (12.67%)`, `64.98MiB (12.69%)`, `65.36M
 Secrets (never literal values in repo or docs): `APP_KEY`, `DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `MAIL_PASSWORD`, `GPG_RECIPIENT` (public key id is not secret but keep it in config), `AWS_SECRET_ACCESS_KEY`. `SESSION_SECURE_COOKIE=true` is set on the real host only (never in `.env.example`).
 
 `QUEUE_CONNECTION=sync` is the starting option: it removes the need for a persistent worker on a free pool and keeps the proposal to exactly two jobs. Cost is inline mail delivery during inquiry submission and verification; switch to `database` plus a worker job when volume justifies it.
+
+### Mail on the demo (verified provider values, unverified pool behaviour)
+
+Resend's published SMTP settings (checked in Resend's SMTP and Laravel SMTP docs) are:
+
+```
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.resend.com
+MAIL_PORT=587            # STARTTLS; 465 is implicit TLS; 25/2587/2465 also documented
+MAIL_SCHEME=tls
+MAIL_USERNAME=resend     # literal string, not an email address
+MAIL_PASSWORD=<Resend API key with Sending access>   # secret, never in repo/docs
+MAIL_FROM_ADDRESS=<address on a domain verified in Resend>
+MAIL_FROM_NAME="${APP_NAME}"
+MAIL_TIMEOUT=10          # short timeout; see below
+```
+
+Any other SMTP provider works with its own documented `MAIL_*` values; the app has no provider-specific code. A verified sending domain and a sending-only API key are prerequisites (**unverified** whether a free SMTP quota is available on this host).
+
+`MAIL_TIMEOUT` is being introduced with a **10-second default** (config `mail.mailers.smtp.timeout`) so `QUEUE_CONNECTION=sync` cannot make an inquiry submission or verification request hang on an unreachable SMTP host. With sync mail the request still pays the connection cost; move to `database` + a worker job if that latency is unacceptable. **Unverified**: whether 10 s is the provider's own connection limit.
 
 ### Domain, TLS and trusted proxies
 
@@ -137,9 +175,10 @@ Rates: $0.01667/vCPU-hour, $0.00833/GB-hour memory, $0.11657/GB-month disk, $0.0
 
 | Scenario | vCPU/mo | Memory/mo | Disk/mo | Egress/mo | Total/mo | Pool headroom | Status |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Service 0.1 / 256 MB, 1 GB disk, 1 GB egress | $1.22 | $1.52 | $0.12 | $0.06 | **$2.92** | $17.08 | **unverified** (local sizing verified; prices as supplied) |
-| Recommended service 0.2 / 512 MB, 1 GB disk, 2 GB egress | $2.43 | $3.04 | $0.12 | $0.12 | **$5.72** | $14.28 | **unverified** |
-| Same service + Postgres addon 0.1 / 256 MB, 5 GB disk, 3 GB egress | $3.65 | $4.56 | $0.58 | $0.18 | **$8.97** | $11.03 | **unverified** (addon plan availability unverified) |
+| Service 0.1 / 256 MB, 1 GB disk, 1 GB egress (no addon) | $1.22 | $1.52 | $0.12 | $0.06 | **$2.92** | $17.08 | **unverified** (local sizing verified; prices as supplied) |
+| Recommended service 0.2 / 512 MB, 1 GB disk, 2 GB egress (no addon) | $2.43 | $3.04 | $0.12 | $0.12 | **$5.72** | $14.28 | **unverified** |
+| Service + Postgres addon 0.1 / 256 MB, **`D=1 GB`**, 3 GB egress | $3.65 | $4.56 | $0.23 | $0.18 | **$8.62** | $11.38 | **unverified** (1 GB addon disk may not be offered) |
+| Same, **`D=4 GiB`** claimed minimum, 3 GB egress | $3.65 | $4.56 | $0.58 | $0.18 | **$8.97** | $11.03 | **unverified** (4 GiB minimum not checked in dashboard) |
 | 0.5 vCPU / 1 GB service + 0.2 / 512 MB addon, 10 GB disk, 10 GB egress | $7.30 | $9.12 | $1.17 | $0.60 | **$18.18** | $1.82 | **unverified** |
 
 All provider-side limits (free pool availability, addon plan sizes, managed TLS inclusion, egress allowance, backup destination availability, region) are **unverified** because no dashboard/CLI authentication was available. Local sizing numbers above are measured locally, not verified in dashboard/CLI.
