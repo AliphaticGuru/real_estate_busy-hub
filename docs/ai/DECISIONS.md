@@ -176,3 +176,17 @@
 - Reason: one source of truth stops the component and test palettes drifting; the 50-user test replaces the flaky two-user distinctness assertion.
 - Remaining indigo utilities in `resources/views` were replaced 1:1 with the green `brand-*` scale (indigo-50→brand-50 … indigo-900→brand-900), and `text-brand-70000` was corrected to `text-brand-700`.
 - Reason: a single brand palette across all public, app and auth views.
+
+## Demo image target (branch `demo-target`)
+- One container runs Caddy (plain HTTP on `$PORT`) and PHP-FPM under `supervisord` as `www-data`; TLS stays at the host ingress.
+- Reason: no FrankenPHP image was available locally, and reusing the existing PHP/Caddy/vendor/asset stages avoids revalidating extensions and keeps behaviour identical to production.
+- `DB_EMULATE_PREPARES` is for pooler-style connections only; migrations use the separate direct `DB_MIGRATE_*` connection.
+- Reason: transaction poolers reject native prepared statements, but DDL/migrations need a direct session.
+- Demo-only `TRUSTED_PROXIES=*`, `QUEUE_CONNECTION=sync` and log mail are warnings, not failures, in `prelaunch:check --profile=demo`.
+- Reason: a throwaway host may have no known proxy IP, no worker and no SMTP, while the release must still fail on missing keys or migration config.
+- `app:create-admin --force` requires `ADMIN_EMAIL`, rejects the seeded `@busyhub.test` domain and generates a one-time random password.
+- Reason: production/demo seeding is roles-only; no shipped account may have a known password.
+- Backups reuse `backup.sh` in `BACKUP_MODE=direct` (pg_dump against the host database → gzip → GPG → retention → optional S3), scheduled daily by `routes/console.php`.
+- Reason: the demo filesystem is ephemeral, so the host database needs an encrypted external backup path.
+- The corrupt U1-era loose object was quarantined and restored byte-for-byte from origin; stale reflog entries were expired with `git reflog expire --stale-fix --all` only.
+- Reason: repair repository integrity without rewriting reachable history or touching the working tree.

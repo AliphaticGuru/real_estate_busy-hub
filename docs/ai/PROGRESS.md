@@ -3,7 +3,7 @@
 Update this file at the end of every work session, before committing.
 
 ## Current focus
-U1.1 review fixes on branch `brand-ui` (footer group layout, copy claims, WhatsApp links, avatar palette source, footer tests, indigo→brand tokens). Fix series complete; full checks green; stopping for the browser check before U2 (profile/settings/theme).
+Demo image target on branch `demo-target`, branched from `main` (U1/U1.1); U2's manual nav edit was committed separately on `profile-theme` before switching. Implementation, local proof and checks complete; docs updated after green checks; push pending. U3 not started.
 
 ## Checklist
 - [x] Laravel scaffolded
@@ -184,3 +184,15 @@ Checkpoint 2 (task 3) checks: full suite **264 passed (962 assertions)** (0 fail
 U1.1 checks: full suite **267 passed (1048 assertions)**, Pint PASS 131 files, Node 22 build OK, `docker compose -f docker-compose.prod.yml config --quiet` exit 0, `git fsck --full --no-reflogs` exit 0 (dangling objects only), `git status --short` empty.
 
 - Handoff: U1.1 fixes complete and pushed; stop for the browser check; U2 not started.
+
+## Demo image target (branch `demo-target`)
+- Local base-image search: `php:8.5-fpm-alpine`, `caddy:2-alpine`, `composer:2`, `node:22-alpine3.24`, `postgres:15-alpine` available; no FrankenPHP image locally. Chose Caddy + PHP-FPM under `supervisord` to reuse the existing vetted stages/extensions and mirror production behaviour, with TLS left to the host ingress.
+- New `demo` Dockerfile target: non-root (`www-data`), no `.env` baked in, plain HTTP on `$PORT` (default 8080), `/up` healthcheck, two PHP-FPM workers, Caddy static root + FastCGI, `supervisord` for both processes. `.github/workflows/deploy.yml` adds a build-only demo image step with the same SHA tag as `app`/`caddy`; trigger remains `workflow_dispatch` with `dry_run` defaulting to true.
+- Env-only config: pgsql `DB_EMULATE_PREPARES` for transaction poolers, separate `migrate` connection via `DB_MIGRATE_*`, `Session/Cache/Queue` drivers, SMTP mail, `TRUSTED_PROXIES` list or demo-only `*` with `prelaunch:check --profile=demo` warnings. Release script: check → `migrate --force --database=migrate` → config/route/view cache → start, failing fast with clear messages. No seeding; `app:create-admin --force` requires `ADMIN_EMAIL`, rejects `@busyhub.test`, generates a one-time random password.
+- Cron: `queue:work --stop-when-empty --max-time=50` and `schedule:run` documented; `routes/console.php` schedules the short worker each minute and encrypted `backup.sh` daily at 02:15 in `BACKUP_MODE=direct` against the host database.
+- Local proof: built `busy-hub-demo:proof`, ran it with a throwaway Postgres 15 at a 512 MB cap using pooler-style env; `/up` 200, Livewire registration, verification via log-mailer link, published listing, inquiry submission, queue command processed `InquiryReceived`, `schedule:list` showed both jobs, direct and GPG-encrypted backups produced. Memory: ~81 MiB idle → ~90 MiB (17.7% of 512 MiB) under 300 requests at 20-way concurrency, all 200.
+- Repository repair approved by owner: corrupt loose blob from U1 history was quarantined, restored byte-for-byte from origin, and stale reflog entries expired; both fsck variants are clean (dangling only).
+
+Demo checks: full suite **274 passed (1070 assertions)**, Pint PASS 132 files, Node 22 build OK (CSS 39.61 kB), prod compose config exit 0, `actionlint` exit 0, `git fsck --full` and `git fsck --full --no-reflogs` exit 0 (dangling only), `git status --short` empty.
+
+- Handoff: demo-target complete; nothing deployed and no provider-specific code; stop after push and branch/hash comparison.
