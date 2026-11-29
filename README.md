@@ -162,6 +162,35 @@ Resend can be used over SMTP without the PHP SDK: set `MAIL_HOST=smtp.resend.com
 
 The intended path is a free-tier demo first, then a single VPS running Docker Compose and Caddy. Later phases may move to AWS, GCP or Kubernetes.
 
+### Free demo hosting
+
+The `demo` Dockerfile target builds **one non-root container** (Caddy on plain HTTP at `$PORT`, default `8080`, plus PHP-FPM under `supervisord`). The host ingress terminates TLS; nothing in this repository is provider-specific and no deploy step is added for demos. The same SHA-tagged image is built alongside `app` and `caddy` in `.github/workflows/deploy.yml`.
+
+Start it with an env file only — no `.env` is baked into the image. Required variable names (see `.env.demo.example` for placeholders):
+
+`APP_KEY`, `APP_URL`, `APP_DEBUG`, `APP_ENV`, `APP_NAME`, `PORT`, `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_EMULATE_PREPARES`, `DB_SSLMODE`, `DB_MIGRATE_HOST`, `DB_MIGRATE_PORT`, `DB_MIGRATE_DATABASE`, `DB_MIGRATE_USERNAME`, `DB_MIGRATE_PASSWORD`, `DB_MIGRATE_SSLMODE`, `TRUSTED_PROXIES`, `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`, `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `GPG_RECIPIENT`.
+
+- `TRUSTED_PROXIES` accepts a comma-separated IP/CIDR list. `*` is accepted **for a throwaway demo only**; `php artisan prelaunch:check --profile=demo` prints a warning for it (and for `QUEUE_CONNECTION=sync`, `MAIL_MAILER=log`, a non-HTTPS `APP_URL`, and an insecure session cookie) but does not fail. The release script runs this check before migrating.
+- `DB_EMULATE_PREPARES=true` is for hosts with a transaction pooler; migrations always use the separate direct `DB_MIGRATE_*` connection via `php artisan migrate --force --database=migrate`.
+- `SESSION_DRIVER=database` and `CACHE_STORE=database` are recommended because the filesystem is ephemeral. `QUEUE_CONNECTION=database` needs a worker; `QUEUE_CONNECTION=sync` delivers mail inline and needs no worker but adds latency to requests.
+- Mail must be SMTP on the real host (`MAIL_MAILER=smtp`); the local rehearsal uses `MAIL_MAILER=log` and reads verification links from container logs.
+
+On first boot the image runs `prelaunch:check --profile=demo`, migrates, caches config/routes/views, then starts the web processes. It never seeds demo data: `APP_ENV=production` makes `db:seed` roles-only, and no `@busyhub.test` account or known-password account is created. Create an admin explicitly with `php artisan app:create-admin --force` after setting `ADMIN_EMAIL` (the `@busyhub.test` domain is rejected); a random password is generated and printed once if `ADMIN_PASSWORD` is unset.
+
+Cron-friendly commands, every minute on the host (`* * * * *`):
+
+```sh
+php artisan schedule:run
+# only when QUEUE_CONNECTION=database:
+php artisan queue:work --stop-when-empty --max-time=50
+```
+
+`routes/console.php` schedules the short worker every minute and `backup.sh` daily at 02:15 in `BACKUP_MODE=direct`. The backup runs `pg_dump` against the **host database**, gzips and GPG-encrypts it to a recipient key, keeps seven days locally and optionally uploads via `rclone`/`S3_BUCKET`. The GPG private key stays off the host; never commit it.
+
+In the host dashboard check: **RAM** usage against the 512 MB-class limit (`demo release` needs headroom for Caddy + two PHP-FPM workers), **database size** against the included allowance, **backups** (encrypted files existing and retention working), **custom domain** pointing at the service with host-terminated TLS, and **region** close to Abuja users.
+
+Limits: no uploads yet (file storage is not implemented), the container filesystem is **ephemeral** — only the host database and external backups survive a restart. Body size is capped at 2 MB at the HTTP edge.
+
 ### Production deploy workflow (`.github/workflows/deploy.yml`)
 
 - Trigger: **manual only** (`workflow_dispatch`) during the build/dry-run phase.
