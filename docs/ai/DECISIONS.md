@@ -219,3 +219,15 @@
 ## Merge `main` into `demo-target`
 - Documentation conflicts in PROGRESS.md and DECISIONS.md were resolved by keeping both sides' sections in chronological order (U2 first, demo second); no code/view/Dockerfile/workflow side was chosen.
 - Reason: no decisions or checklist items from either branch may be lost, and the demo image must run the merged U2 code path with dark theme tokens.
+
+## Northflank readiness and demo safety (branch `northflank-readiness`)
+- Provider limits stay **unverified**; Sandbox-at-$20-pool behaviour is undocumented in the sources found, the card requirement is disputed between two pricing snapshots, and the claimed 4 GiB Postgres minimum conflicts with the 1 GB proposal until the dashboard is checked.
+- Reason: do not present conflicting or unconfirmed provider facts as decisions; cost both disk options (`D=1` and `D=4 GiB`).
+- Healthcheck start period is proposed as at least 120 s because local cold starts were 32 s (0.2 vCPU) and 82 s (0.1 vCPU).
+- Reason: avoid false unhealthy/restart loops during a slow first boot; the real Sandbox deploy window is still unverified.
+- `APP_ENV=demo` or `DEMO_MODE=true` activates a visible banner, `X-Robots-Tag`, full robots disallow, and a forced `log` mail transport unless `DEMO_MAIL_ENABLED=true`.
+- Reason: a public sample app must never be indexed or send real mail by accident.
+- `demo:seed-content` is gated on `DEMO_MODE=true`, labels every sample record “Sample”, and gives sample users random unknown passwords so demo logins come only from `app:create-admin`.
+- Reason: sample data must be obviously fake and must not create shared known credentials.
+- SMTP timeout defaults to 10 s; Resend SMTP values come from its published docs and any other provider uses its own documented `MAIL_*` values.
+- Reason: `QUEUE_CONNECTION=sync` sends mail inline, so an unreachable SMTP host must not hang inquiry submission.

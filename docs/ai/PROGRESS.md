@@ -3,7 +3,7 @@
 Update this file at the end of every work session, before committing.
 
 ## Current focus
-`main` (U1, U1.1, U2 and U2 review) merged into `demo-target`; both sides' docs, decisions and checklist items kept. Rebuilt demo image re-proved with dark tokens, checks green, docs updated, push pending. U3 not started.
+Northflank readiness proposal and demo safety on branch `northflank-readiness`: provider caveats and health/deploy guidance documented, demo banner/headers/robots/mail guard and `demo:seed-content` implemented and tested. All checks green, docs updated after checks, push pending. Nothing created on Northflank; U3 not started.
 
 ## Checklist
 - [x] Laravel scaffolded
@@ -225,3 +225,15 @@ Demo checks: full suite **274 passed (1070 assertions)**, Pint PASS 132 files, N
 - Merge checks: full suite **297 passed (1206 assertions)** (U2 290 + 7 demo tests), Pint PASS 136 files, Node 22 build OK (CSS 42.19 kB), prod compose config exit 0, `actionlint` exit 0, fsck exit 0 (dangling only), status empty.
 
 - Handoff: merged demo-target complete and checked; push and stop.
+
+## Northflank readiness and demo safety (branch `northflank-readiness`)
+- `docs/ai/NORTHFLANK.md` keeps every provider limit **unverified** and adds: Sandbox behaviour at the $20 pool undocumented in the sources found; card requirement disputed between two pricing-page snapshots; claimed 4 GiB Postgres disk minimum conflicts with the 1 GB proposal until dashboard/CLI is checked. Postgres disk is now a parameter with both `D=1 GB` (~$0.12/mo) and `D=4 GiB` (~$0.47/mo) costed.
+- Health check start period: at least **120 s**, explained by local cold starts of 32 s (0.2 vCPU) and 82 s (0.1 vCPU); new section “Deploys cause about a minute of downtime on the Sandbox: when to deploy” (provider behaviour marked unverified).
+- Demo safety implemented: `config/demo.php` detects `APP_ENV=demo` or `DEMO_MODE=true`; a visible “Demo environment, sample data” banner renders in all three layouts; global `DemoHeaders` middleware sends `X-Robots-Tag: noindex, nofollow`; `/robots.txt` sends `Disallow: /`; `DemoMailGuard` forces the `log` mail transport unless `DEMO_MAIL_ENABLED=true`. None of it appears when demo mode is unset. 9 tests cover banner, headers, robots, mail guard.
+- `php artisan demo:seed-content` adds labelled Sample companies, one verified and one pending listing, and professionals whose `.test` users have random unknown passwords; it refuses unless `DEMO_MODE=true` and is idempotent. Demo logins come only from `app:create-admin`. 3 tests cover refusal, labelling and idempotency.
+- Mail: Resend/Laravel SMTP docs checked (`smtp.resend.com`, port 587 STARTTLS / 465 implicit TLS, user `resend`, API key as password, verified domain required); `MAIL_TIMEOUT` defaults to 10 s so `QUEUE_CONNECTION=sync` cannot hang on an unreachable SMTP host.
+- Node build needed a clean retry: transient network errors and a missing optional `lightningcss-linux-x64-musl` binary were resolved inside Docker only (`npm install --no-save lightningcss-linux-x64-musl@1.33.0`); no repository dependency files changed.
+
+Checks: full suite **310 passed (1266 assertions)**, Pint PASS 142 files, Node 22 build OK (CSS 42.44 kB), prod compose config exit 0, `actionlint` exit 0, `git fsck --full --no-reflogs` exit 0 (dangling only), `git status --short` empty.
+
+- Handoff: proposal not applied on Northflank; push and stop for approval.
