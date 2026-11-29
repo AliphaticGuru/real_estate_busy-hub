@@ -3,7 +3,7 @@
 Update this file at the end of every work session, before committing.
 
 ## Current focus
-Demo image target on branch `demo-target`, branched from `main` (U1/U1.1); U2's manual nav edit was committed separately on `profile-theme` before switching. Implementation, local proof and checks complete; docs updated after green checks; push pending. U3 not started.
+Merging `main` (U1, U1.1, U2 and U2 review) into `demo-target` on top of the demo image work: both sides' docs, decisions and checklist items are kept. Rebuild, proof and checks in progress. U3 not started.
 
 ## Checklist
 - [x] Laravel scaffolded
@@ -184,6 +184,28 @@ Checkpoint 2 (task 3) checks: full suite **264 passed (962 assertions)** (0 fail
 U1.1 checks: full suite **267 passed (1048 assertions)**, Pint PASS 131 files, Node 22 build OK, `docker compose -f docker-compose.prod.yml config --quiet` exit 0, `git fsck --full --no-reflogs` exit 0 (dangling objects only), `git status --short` empty.
 
 - Handoff: U1.1 fixes complete and pushed; stop for the browser check; U2 not started.
+
+## Stage U2: profile, settings and theme (branch `profile-theme`)
+- Branch base: `main` was fast-forwarded to `brand-ui` (U1 + U1.1, `a992cd5..002c90d`) and pushed, then `profile-theme` was created from `main`.
+- Profile: identity card shows the `<x-avatar>` preview, read-only role label and the deterministic palette colour; colour selection moved to `App\Services\AvatarPalette::colorFor()`; existing Volt name/email, password and delete forms kept (changed email still clears `email_verified_at`).
+- Settings: new authenticated + verified `/settings` page with Appearance (theme control), Notifications and Account sections, linked from the avatar menu; robots disallows it.
+- Notifications: `users.notify_inquiries` boolean defaults true, with a rollback test. `InquiryNotifier` skips email for professionals whose user opted out and for company inquiries whose company owner (earliest linked user) opted out; no preference means notify as before. `Notification::fake()` tests cover both roles.
+- Theme: Tailwind v4 `@custom-variant dark`, semantic tokens (surface, surface-muted, text, text-muted, border, brand) with `.dark` overrides; 412 hardcoded white/gray utilities replaced across views; status badges, alerts, placeholder cards and form inputs have dark variants. Standalone 500/503 pages use plain `@media (prefers-color-scheme: dark)` CSS.
+- Theme script: `localStorage.theme` (light/dark/system, default system) applied in the `<head>` of all three layouts before paint, follows OS changes in system mode, sets `color-scheme`, re-applies on `livewire:navigated`. A single three-state button (white = light, black = dark, half white/black = system) cycles light → dark → system in the nav bar at every width and in Settings; it was removed from the footer, the mobile menu and the avatar dropdown. The avatar is no longer hidden below `sm`: it renders beside the theme button and hamburger.
+
+U2 checks: full suite **290 passed (1184 assertions)**, Pint PASS 135 files, Node 22 build OK (CSS 42.12 kB), `docker compose -f docker-compose.prod.yml config --quiet` exit 0, `git fsck --full --no-reflogs` exit 0 (dangling objects only), `git status --short` empty.
+
+- Handoff: U2 implementation and checks complete; stop for the 360px light/dark/system browser check; U3 (forms) not started.
+
+## U2 review (branch `profile-theme`)
+- Notification copy on `/settings` now states exactly who the toggle affects per role (professional: own email; company: only when the user is the earliest linked company user, i.e. owner; other roles: no inquiry emails). Recipient behaviour was **not** changed; it awaits approval. Tests cover the copy for all three cases and a non-owner company user whose preference does not change delivery.
+- Theme head script: both `localStorage.getItem` and `localStorage.setItem` are wrapped in `try/catch`; blocked storage falls back to `system` and never throws. Shared by all three layouts; a test asserts both guards and the system fallback.
+- Colour audit: `grep -rnE "indigo|gray-[0-9]|bg-white|text-black" resources/views` → 0 hits. Remaining colours are intentional brand/status colours, all with explicit dark variants or documented as mode-swatch/overlay/standalone CSS.
+- Focus states: settings/profile inputs and buttons and the single theme button use `focus:ring-brand`. The three-state theme button uses a dynamic `aria-label` (not `aria-pressed`, which is binary) computed from `localStorage` at load time, so its announced state reflects the stored value after reload.
+
+U2 review checks: full suite **290 passed (1184 assertions)**, Pint PASS 135 files, Node 22 build OK (CSS 42.12 kB), prod compose config exit 0, fsck exit 0 (dangling objects only), status empty.
+
+- Handoff: send the proposed recipient change for approval; no U3 work.
 
 ## Demo image target (branch `demo-target`)
 - Local base-image search: `php:8.5-fpm-alpine`, `caddy:2-alpine`, `composer:2`, `node:22-alpine3.24`, `postgres:15-alpine` available; no FrankenPHP image locally. Chose Caddy + PHP-FPM under `supervisord` to reuse the existing vetted stages/extensions and mirror production behaviour, with TLS left to the host ingress.

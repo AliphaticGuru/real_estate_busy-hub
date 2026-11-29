@@ -177,6 +177,31 @@
 - Remaining indigo utilities in `resources/views` were replaced 1:1 with the green `brand-*` scale (indigo-50→brand-50 … indigo-900→brand-900), and `text-brand-70000` was corrected to `text-brand-700`.
 - Reason: a single brand palette across all public, app and auth views.
 
+## Stage U2: profile, settings and theme (branch `profile-theme`)
+- The avatar colour is resolved by `App\Services\AvatarPalette::colorFor()` from `config/avatar.php`; the component and the profile preview both call it.
+- Reason: one source of truth for the deterministic colour, so the preview can show the exact hex the avatar uses.
+- `users.notify_inquiries` is the single opt-out flag (default true). Company inquiry emails are gated by the earliest user linked to the company (the owner); companies with no linked user keep the previous behaviour.
+- Reason: the notification recipient is `companies.email`, not a user email, so a single user column needs an account owner to consult; this avoids adding a second column while still letting the company account opt out.
+- Semantic tokens (surface, surface-muted, text, text-muted, border, brand) live in `@theme` with `.dark` overrides, and `@custom-variant dark (&:where(.dark, .dark *))` makes `.dark` work for utilities. Most views use tokens with no `dark:` variants; badges, alerts, form inputs and placeholder cards carry dark variants centrally.
+- Reason: theming stays in one CSS/source-of-truth layer and component markup remains readable; status colours need explicit dark backgrounds to keep AA contrast.
+- The theme preference is **per device** in `localStorage` under `theme` (light/dark/system, default system), applied by an inline head script in every layout before first paint; it follows the OS while in system mode and re-applies on `livewire:navigated`.
+- Reason: guests need a working theme too, with no flash; syncing a preference across devices would need a `users.theme` column later.
+- The inline head script is a known CSP consideration for the post-launch CSP backlog (nonce/hash needed).
+- Reason: an external script would paint light mode first and cause a flash, which is the problem this script exists to prevent.
+- Migration rollback tests use `RefreshDatabase` so schema changes stay inside the test transaction.
+- Reason: an untransactional `migrate:fresh`/rollback cycle left migration batches uneven and broke a later slug migration test.
+- The theme control is one button that cycles light → dark → system, with a white, black or half-white/black swatch; it lives only in the nav bar (all widths, beside the avatar and hamburger) and in Settings.
+- Reason: the requested compact control avoids three separate buttons and keeps guest/mobile access in the top nav; footer, mobile menu and avatar dropdown duplicates were removed.
+- The avatar is rendered in the nav bar at every width, next to the theme button and hamburger, instead of being hidden below `sm`.
+- Reason: the mobile header must expose the account menu without opening the hamburger first.
+
+## U2 review (branch `profile-theme`)
+- Exact company-recipient rule (unchanged): `InquiryNotifier::recipientUser()` returns `listing->company->users()->orderBy('id')->first()` — the user with the lowest database id linked to the company, called the company owner. `notify()` skips only when that user's `notify_inquiries` is false; `recipientEmail()` still returns `company.email`, so the mail always goes to the company contact address. A non-owner company user's toggle has no delivery effect; with no linked user, the company email is notified as before. Tests cover owner opt-in/out, non-owner, professional, and no-user.
+- Proposed smallest change (NOT applied; awaiting approval): notify each opted-in company user at their own email, and use the company contact address only when no user is linked. The professional path and the flag stay the same. Settings copy would then describe per-user delivery for companies.
+- Reason: the current copy could imply any company user's toggle changes delivery, which is untrue; the copy now states the owner rule while recipients stay untouched.
+- Both `localStorage.getItem` and `localStorage.setItem` in the head script are wrapped in `try/catch`; a blocked store returns `system` and never throws. The script is shared by all three layouts.
+- The single three-state theme button keeps a dynamic `aria-label` (Light/Dark/System) instead of `aria-pressed`, because pressed state is binary; its initial label is derived from the stored value on every reload. Native buttons give keyboard focus, and all settings/profile/theme controls use `focus:ring-brand`.
+
 ## Demo image target (branch `demo-target`)
 - One container runs Caddy (plain HTTP on `$PORT`) and PHP-FPM under `supervisord` as `www-data`; TLS stays at the host ingress.
 - Reason: no FrankenPHP image was available locally, and reusing the existing PHP/Caddy/vendor/asset stages avoids revalidating extensions and keeps behaviour identical to production.
