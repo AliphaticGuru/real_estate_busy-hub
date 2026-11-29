@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\AppCreateAdminCommand;
+use App\Console\Commands\DemoSeedContentCommand;
 use App\Console\Commands\PreLaunchCheckCommand;
 use App\Http\Middleware\DemoHeaders;
 use Illuminate\Foundation\Application;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withCommands([
         AppCreateAdminCommand::class,
+        DemoSeedContentCommand::class,
         PreLaunchCheckCommand::class,
     ])
     ->withExceptions(function (Exceptions $exceptions): void {
