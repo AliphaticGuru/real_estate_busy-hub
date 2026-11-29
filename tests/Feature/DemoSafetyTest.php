@@ -118,4 +118,9 @@ class DemoSafetyTest extends TestCase
         $this->assertSame('smtp', config('mail.default'));
         $this->assertTrue(DemoMailGuard::outboundAllowed());
     }
+
+    public function test_smtp_timeout_is_short_for_sync_delivery(): void
+    {
+        $this->assertSame(10, config('mail.mailers.smtp.timeout'));
+    }
 }

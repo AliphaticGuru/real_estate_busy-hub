@@ -127,11 +127,17 @@ Raw samples for 512m: `64.86MiB / 512MiB (12.67%)`, `64.98MiB (12.69%)`, `65.36M
 
 ### Environment / secrets (names only)
 
-`APP_KEY`, `APP_ENV`, `APP_URL`, `PORT`, `LOG_CHANNEL`, `LOG_LEVEL`, `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_EMULATE_PREPARES`, `DB_SSLMODE`, `DB_MIGRATE_HOST`, `DB_MIGRATE_PORT`, `DB_MIGRATE_DATABASE`, `DB_MIGRATE_USERNAME`, `DB_MIGRATE_PASSWORD`, `DB_MIGRATE_SSLMODE`, `TRUSTED_PROXIES`, `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`, `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `GPG_RECIPIENT`, `S3_BUCKET`, `S3_ENDPOINT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `ADMIN_EMAIL`.
+`APP_KEY`, `APP_ENV`, `DEMO_MODE`, `DEMO_MAIL_ENABLED`, `APP_URL`, `PORT`, `LOG_CHANNEL`, `LOG_LEVEL`, `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_EMULATE_PREPARES`, `DB_SSLMODE`, `DB_MIGRATE_HOST`, `DB_MIGRATE_PORT`, `DB_MIGRATE_DATABASE`, `DB_MIGRATE_USERNAME`, `DB_MIGRATE_PASSWORD`, `DB_MIGRATE_SSLMODE`, `TRUSTED_PROXIES`, `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`, `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_TIMEOUT`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `GPG_RECIPIENT`, `S3_BUCKET`, `S3_ENDPOINT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `ADMIN_EMAIL`.
 
 Secrets (never literal values in repo or docs): `APP_KEY`, `DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `MAIL_PASSWORD`, `GPG_RECIPIENT` (public key id is not secret but keep it in config), `AWS_SECRET_ACCESS_KEY`. `SESSION_SECURE_COOKIE=true` is set on the real host only (never in `.env.example`).
 
 `QUEUE_CONNECTION=sync` is the starting option: it removes the need for a persistent worker on a free pool and keeps the proposal to exactly two jobs. Cost is inline mail delivery during inquiry submission and verification; switch to `database` plus a worker job when volume justifies it.
+
+### Demo safety and sample content (implemented locally, provider impact unverified)
+
+Setting `APP_ENV=demo` **or** `DEMO_MODE=true` enables demo safety: a visible **“Demo environment, sample data”** banner in the public, app and guest layouts, `X-Robots-Tag: noindex, nofollow` on every response, `/robots.txt` with `Disallow: /`, and a forced `log` mail transport unless `DEMO_MAIL_ENABLED=true` with real SMTP values. None of this appears when both flags are unset.
+
+`php artisan demo:seed-content` creates clearly labelled sample companies, listings (one verified, one pending) and professionals. Every visible title/description contains “Sample”; sample users have `.test` emails and random passwords nobody knows. The command refuses to run unless `DEMO_MODE=true`. **Demo logins come only from `php artisan app:create-admin`** — do not share or publish the sample accounts.
 
 ### Mail on the demo (verified provider values, unverified pool behaviour)
 
@@ -147,6 +153,8 @@ MAIL_PASSWORD=<Resend API key with Sending access>   # secret, never in repo/doc
 MAIL_FROM_ADDRESS=<address on a domain verified in Resend>
 MAIL_FROM_NAME="${APP_NAME}"
 MAIL_TIMEOUT=10          # short timeout; see below
+DEMO_MODE=true           # required for demo:seed-content and demo safety
+DEMO_MAIL_ENABLED=true   # only after MAIL_* above are set with real credentials
 ```
 
 Any other SMTP provider works with its own documented `MAIL_*` values; the app has no provider-specific code. A verified sending domain and a sending-only API key are prerequisites (**unverified** whether a free SMTP quota is available on this host).
