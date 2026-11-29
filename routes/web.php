@@ -71,8 +71,12 @@ Route::get('robots.txt', function () {
 
     $lines = ['User-agent: *'];
 
-    foreach ($disallowed as $path) {
-        $lines[] = 'Disallow: /'.$path;
+    if (config('demo.enabled')) {
+        $lines[] = 'Disallow: /';
+    } else {
+        foreach ($disallowed as $path) {
+            $lines[] = 'Disallow: /'.$path;
+        }
     }
 
     $lines[] = '';

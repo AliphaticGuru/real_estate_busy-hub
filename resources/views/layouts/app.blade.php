@@ -16,7 +16,8 @@
         @livewireStyles
     </head>
     <body class="antialiased font-sans bg-surface-muted text-text">
-        <div class="flex min-h-screen flex-col pt-16">
+        <x-demo-banner />
+        <div class="flex min-h-screen flex-col {{ config('demo.enabled') ? 'pt-24' : 'pt-16' }}">
             <x-site-nav />
 
             <!-- Page Heading -->

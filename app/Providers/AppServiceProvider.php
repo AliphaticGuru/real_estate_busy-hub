@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Listing;
 use App\Models\Professional;
 use App\Models\VerificationCheck;
+use App\Support\DemoMailGuard;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -25,6 +26,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        DemoMailGuard::apply();
+
         Password::defaults(function (): Password {
             $password = Password::min(10)
                 ->letters()

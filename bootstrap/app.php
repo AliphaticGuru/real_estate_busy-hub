@@ -2,6 +2,7 @@
 
 use App\Console\Commands\AppCreateAdminCommand;
 use App\Console\Commands\PreLaunchCheckCommand;
+use App\Http\Middleware\DemoHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
             ->all();
 
         $middleware->trustProxies(at: $proxies);
+
+        $middleware->append(DemoHeaders::class);
     })
     ->withCommands([
         AppCreateAdminCommand::class,
