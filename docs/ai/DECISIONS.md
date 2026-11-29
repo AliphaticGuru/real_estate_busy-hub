@@ -215,3 +215,7 @@
 - Reason: the demo filesystem is ephemeral, so the host database needs an encrypted external backup path.
 - The corrupt U1-era loose object was quarantined and restored byte-for-byte from origin; stale reflog entries were expired with `git reflog expire --stale-fix --all` only.
 - Reason: repair repository integrity without rewriting reachable history or touching the working tree.
+
+## Merge `main` into `demo-target`
+- Documentation conflicts in PROGRESS.md and DECISIONS.md were resolved by keeping both sides' sections in chronological order (U2 first, demo second); no code/view/Dockerfile/workflow side was chosen.
+- Reason: no decisions or checklist items from either branch may be lost, and the demo image must run the merged U2 code path with dark theme tokens.

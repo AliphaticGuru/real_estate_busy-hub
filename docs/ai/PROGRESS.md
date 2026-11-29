@@ -3,7 +3,7 @@
 Update this file at the end of every work session, before committing.
 
 ## Current focus
-Merging `main` (U1, U1.1, U2 and U2 review) into `demo-target` on top of the demo image work: both sides' docs, decisions and checklist items are kept. Rebuild, proof and checks in progress. U3 not started.
+`main` (U1, U1.1, U2 and U2 review) merged into `demo-target`; both sides' docs, decisions and checklist items kept. Rebuilt demo image re-proved with dark tokens, checks green, docs updated, push pending. U3 not started.
 
 ## Checklist
 - [x] Laravel scaffolded
@@ -218,3 +218,10 @@ U2 review checks: full suite **290 passed (1184 assertions)**, Pint PASS 135 fil
 Demo checks: full suite **274 passed (1070 assertions)**, Pint PASS 132 files, Node 22 build OK (CSS 39.61 kB), prod compose config exit 0, `actionlint` exit 0, `git fsck --full` and `git fsck --full --no-reflogs` exit 0 (dangling only), `git status --short` empty.
 
 - Handoff: demo-target complete; nothing deployed and no provider-specific code; stop after push and branch/hash comparison.
+
+## Merge `main` into `demo-target`
+- `git merge main` had exactly two conflicts, both documentation: `docs/ai/PROGRESS.md` and `docs/ai/DECISIONS.md`. No code, view, Dockerfile or workflow conflicts. README and env examples auto-merged; both sides' content retained in chronological order (U2 sections before demo section), with no decision or checklist item dropped.
+- Rebuilt `busy-hub-demo:merged` from the merged tree: `/up` 200, registration, verification via log mailer, published listing via tinker, inquiry submitted, queue command processed `InquiryReceived`, 300 requests at 20-way concurrency all 200, memory ~85 MiB idle → ~92 MiB (18% of 512 MiB). Built CSS contains dark theme tokens: `grep -c "\.dark" public/build/assets/*.css` → 1 line, `grep -o` → 103 occurrences.
+- Merge checks: full suite **297 passed (1206 assertions)** (U2 290 + 7 demo tests), Pint PASS 136 files, Node 22 build OK (CSS 42.19 kB), prod compose config exit 0, `actionlint` exit 0, fsck exit 0 (dangling only), status empty.
+
+- Handoff: merged demo-target complete and checked; push and stop.
