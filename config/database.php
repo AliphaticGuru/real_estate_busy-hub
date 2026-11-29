@@ -101,7 +101,7 @@ return [
                 // Transaction poolers (e.g. PgBouncer in transaction mode) need
                 // client-side prepared statements disabled. Defaults to secure
                 // native prepares for direct connections.
-                \PDO::ATTR_EMULATE_PREPARES => filter_var(env('DB_EMULATE_PREPARES', false), FILTER_VALIDATE_BOOLEAN),
+                PDO::ATTR_EMULATE_PREPARES => filter_var(env('DB_EMULATE_PREPARES', false), FILTER_VALIDATE_BOOLEAN),
             ],
         ],
 

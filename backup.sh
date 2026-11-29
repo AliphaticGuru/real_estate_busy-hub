@@ -9,8 +9,12 @@
 set -euo pipefail
 
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
+# compose: pg_dump inside the db container (VPS). direct: pg_dump against the
+# host database from inside the one-container demo image.
+BACKUP_MODE="${BACKUP_MODE:-compose}"
 COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-busy-hub}"
 PG_HOST="${PG_HOST:-127.0.0.1}"
+PG_PORT="${PG_PORT:-5432}"
 PG_USER="${PG_USER:-busyhub}"
 PG_DB="${PG_DB:-busy_hub}"
 PG_PASS="${PG_PASS:-secret}"
@@ -25,8 +29,13 @@ mkdir -p "$BACKUP_DIR"
 DATE=$(date +%Y%m%d_%H%M%S)
 DUMP="${BACKUP_DIR}/busy_hub_${DATE}.sql.gz"
 
-echo "backup.sh: dumping database ${PG_DB} from ${PG_HOST} into ${DUMP}"
-if ! docker compose -p "${COMPOSE_PROJECT_NAME}" exec -T db env PGUSER="$PG_USER" PGHOST="$PG_HOST" POSTGRES_DB="$PG_DB" sh -c 'pg_dump -U "$PGUSER" -d "$POSTGRES_DB"' | gzip > "$DUMP"; then
+echo "backup.sh: dumping database ${PG_DB} from ${PG_HOST} into ${DUMP} (${BACKUP_MODE} mode)"
+if [ "$BACKUP_MODE" = "direct" ]; then
+  if ! PGPASSWORD="$PG_PASS" pg_dump -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_DB" | gzip > "$DUMP"; then
+    echo "backup.sh: database dump failed" >&2
+    exit 1
+  fi
+elif ! docker compose -p "${COMPOSE_PROJECT_NAME}" exec -T db env PGUSER="$PG_USER" PGHOST="$PG_HOST" POSTGRES_DB="$PG_DB" sh -c 'pg_dump -U "$PGUSER" -d "$POSTGRES_DB"' | gzip > "$DUMP"; then
   echo "backup.sh: database dump failed" >&2
   exit 1
 fi

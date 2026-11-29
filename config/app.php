@@ -137,4 +137,6 @@ return [
 
     'admin_email' => env('ADMIN_EMAIL'),
 
+    'backup_mode' => env('BACKUP_MODE', 'compose'),
+
 ];

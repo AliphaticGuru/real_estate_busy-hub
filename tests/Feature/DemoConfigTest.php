@@ -18,4 +18,17 @@ class DemoConfigTest extends TestCase
         $this->assertArrayHasKey(PDO::ATTR_EMULATE_PREPARES, $options);
         $this->assertFalse($options[PDO::ATTR_EMULATE_PREPARES]);
     }
+
+    public function test_cron_commands_and_encrypted_backup_are_documented_in_code(): void
+    {
+        $console = (string) file_get_contents(base_path('routes/console.php'));
+        $backup = (string) file_get_contents(base_path('backup.sh'));
+
+        $this->assertStringContainsString('queue:work --stop-when-empty --max-time=50', $console);
+        $this->assertStringContainsString('schedule:run', $console);
+        $this->assertStringContainsString('/usr/local/bin/backup.sh', $console);
+        $this->assertStringContainsString('BACKUP_MODE="${BACKUP_MODE:-compose}"', $backup);
+        $this->assertStringContainsString('pg_dump', $backup);
+        $this->assertStringContainsString('gpg', $backup);
+    }
 }
