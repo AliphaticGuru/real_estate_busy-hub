@@ -100,3 +100,46 @@ EXPOSE 80 443
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["sh", "-c", "wget -q -O /dev/null http://127.0.0.1:2019/config/"]
+
+# ---------------------------------------------------------------------------
+# demo: one non-root container for free hosts that terminate TLS at ingress.
+# Caddy (plain HTTP on $PORT) and PHP-FPM are supervised in one image. No .env,
+# no baked secrets, same vendor/assets stages as the production images.
+# ---------------------------------------------------------------------------
+FROM base AS demo
+
+RUN apk add --no-cache supervisor postgresql-client gnupg curl bash \
+    && mkdir -p /var/log/supervisor /tmp/caddy /srv/public
+
+WORKDIR /var/www/html
+
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
+COPY --from=vendor /app/bootstrap/cache ./bootstrap/cache
+COPY --from=assets /app/public/build ./public/build
+COPY --from=assets /app/public /srv/public
+COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
+
+COPY Caddyfile.demo /etc/caddy/Caddyfile.demo
+COPY docker/php/www.demo.conf /usr/local/etc/php-fpm.d/www.conf
+COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/zz-opcache.ini
+COPY docker/demo/supervisord.conf /etc/supervisor/conf.d/demo.conf
+COPY docker/demo/release.sh /usr/local/bin/release.sh
+COPY backup.sh /usr/local/bin/backup.sh
+
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions \
+        storage/framework/views storage/logs bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache /var/log/supervisor /tmp/caddy \
+    && chmod +x /usr/local/bin/release.sh /usr/local/bin/backup.sh
+
+USER www-data
+
+ENV PORT=8080 \
+    XDG_CONFIG_HOME=/tmp/caddy
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \
+    CMD ["sh", "-c", "wget -q -O /dev/null http://127.0.0.1:${PORT:-8080}/up || exit 1"]
+
+ENTRYPOINT ["/usr/local/bin/release.sh"]
