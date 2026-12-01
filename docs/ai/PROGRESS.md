@@ -3,7 +3,7 @@
 Update this file at the end of every work session, before committing.
 
 ## Current focus
-Northflank readiness proposal and demo safety on branch `northflank-readiness`: provider caveats and health/deploy guidance documented, demo banner/headers/robots/mail guard and `demo:seed-content` implemented and tested. All checks green, docs updated after checks, push pending. Nothing created on Northflank; U3 not started.
+Release logging and build identity on branch `release-logging` (from `main`): timestamped release steps, bounded DB wait, version/env output, `GIT_SHA`/`BUILD_TIME` build args and `app:build-info`. Local unreachable-DB and working-DB proofs done, checks green, docs updated after checks, push pending. Nothing created on Northflank; U3 not started.
 
 ## Checklist
 - [x] Laravel scaffolded
@@ -237,3 +237,14 @@ Demo checks: full suite **274 passed (1070 assertions)**, Pint PASS 132 files, N
 Checks: full suite **310 passed (1266 assertions)**, Pint PASS 142 files, Node 22 build OK (CSS 42.44 kB), prod compose config exit 0, `actionlint` exit 0, `git fsck --full --no-reflogs` exit 0 (dangling only), `git status --short` empty.
 
 - Handoff: proposal not applied on Northflank; push and stop for approval.
+
+## Release logging and build identity (branch `release-logging`)
+- `docker/demo/release.sh` logs a UTC timestamp before and after config check, database connectivity, migrate, cache and process start; at startup it prints PHP and Laravel versions, `APP_ENV`, `DEMO_MODE=set|unset` and `build <short sha> built <time>`.
+- New `app:wait-for-db --attempts=30 --sleep=2` uses the `migrate` connection; each failure prints host, port, database, username and the sanitised driver error (password replaced), then exits 1 with `database not reachable at <host>:<port>`.
+- Build identity: `GIT_SHA` and `BUILD_TIME` args in the `app` and `demo` targets write `/var/www/html/.build-info` (outside the web root, never `.env`); `app:build-info` prints it; deploy workflow passes both from the commit SHA. Tests prove the command output and that the value is absent from rendered pages and headers.
+- Local proof with `busy-hub-demo:release-log` built with a test SHA: unreachable host `nonexistent.invalid:5432` produced 3 bounded retries, final `database not reachable at nonexistent.invalid:5432`, exit 1, zero password hits; with throwaway Postgres the full path reached `/up` 200 in 14 s with every step logged.
+- Tests: 5 new (2 build-info, 3 wait-for-db/release-script).
+
+Checks: full suite **315 passed (1300 assertions)**, Pint PASS 146 files, Node 22 build OK (CSS 42.44 kB), prod compose config exit 0, `actionlint` exit 0, `git fsck --full --no-reflogs` exit 0 (dangling only), `git status --short` empty.
+
+- Handoff: release logging complete and checked; push and stop.

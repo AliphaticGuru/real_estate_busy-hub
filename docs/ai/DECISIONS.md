@@ -231,3 +231,11 @@
 - Reason: sample data must be obviously fake and must not create shared known credentials.
 - SMTP timeout defaults to 10 s; Resend SMTP values come from its published docs and any other provider uses its own documented `MAIL_*` values.
 - Reason: `QUEUE_CONNECTION=sync` sends mail inline, so an unreachable SMTP host must not hang inquiry submission.
+
+## Release logging and build identity (branch `release-logging`)
+- Release steps are timestamped start/done pairs so a slow cold start can be attributed to config, DB, migrate or cache.
+- Reason: the measured first boot can take tens of seconds; silent waits look like a hang.
+- DB readiness uses the direct migration connection with bounded retries (30 × 2 s); failures log host, port, database and username but never the password, then fail with an explicit host:port message.
+- Reason: a bad DB password or unreachable host should be diagnosable without leaking credentials or hanging forever.
+- Build identity is baked into `.build-info` outside the web root and exposed only via `app:build-info` and release logs.
+- Reason: operators need provenance without publishing it to visitors or `/up`.
