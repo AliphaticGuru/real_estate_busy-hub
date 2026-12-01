@@ -65,6 +65,10 @@ RUN npm run build
 # ---------------------------------------------------------------------------
 FROM base AS app
 
+# Build identity is written to a file outside the web root, never to .env.
+ARG GIT_SHA=unknown
+ARG BUILD_TIME=unknown
+
 WORKDIR /var/www/html
 
 COPY . .
@@ -74,6 +78,9 @@ COPY --from=assets /app/public/build ./public/build
 
 COPY docker/php/www.conf /usr/local/etc/php-fpm.d/www.conf
 COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/zz-opcache.ini
+
+RUN printf 'GIT_SHA=%s\nBUILD_TIME=%s\n' "$GIT_SHA" "$BUILD_TIME" > .build-info \
+    && chown www-data:www-data .build-info
 
 RUN mkdir -p storage/framework/cache/data storage/framework/sessions \
         storage/framework/views storage/logs bootstrap/cache \
@@ -108,6 +115,9 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
 # ---------------------------------------------------------------------------
 FROM base AS demo
 
+ARG GIT_SHA=unknown
+ARG BUILD_TIME=unknown
+
 RUN apk add --no-cache supervisor postgresql-client gnupg curl bash \
     && mkdir -p /var/log/supervisor /tmp/caddy /srv/public
 
@@ -130,7 +140,9 @@ COPY backup.sh /usr/local/bin/backup.sh
 RUN mkdir -p storage/framework/cache/data storage/framework/sessions \
         storage/framework/views storage/logs bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache /var/log/supervisor /tmp/caddy \
-    && chmod +x /usr/local/bin/release.sh /usr/local/bin/backup.sh
+    && chmod +x /usr/local/bin/release.sh /usr/local/bin/backup.sh \
+    && printf 'GIT_SHA=%s\nBUILD_TIME=%s\n' "$GIT_SHA" "$BUILD_TIME" > .build-info \
+    && chown www-data:www-data .build-info
 
 USER www-data
 

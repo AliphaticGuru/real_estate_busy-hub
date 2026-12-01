@@ -79,6 +79,10 @@ jobs:
           fi
           echo "SHA validated: $SHA"
 
+      - name: Record build time
+        id: build_time
+        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Build and push app image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -86,6 +90,9 @@ jobs:
           file: ./Dockerfile
           target: app
           push: true
+          build-args: |
+            GIT_SHA=${{ steps.sha.outputs.sha }}
+            BUILD_TIME=${{ steps.build_time.outputs.value }}
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository }}/app:${{ steps.sha.outputs.sha }}
             ${{ env.REGISTRY }}/${{ github.repository }}/app:latest
@@ -108,6 +115,9 @@ jobs:
           file: ./Dockerfile
           target: demo
           push: true
+          build-args: |
+            GIT_SHA=${{ steps.sha.outputs.sha }}
+            BUILD_TIME=${{ steps.build_time.outputs.value }}
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository }}/demo:${{ steps.sha.outputs.sha }}
             ${{ env.REGISTRY }}/${{ github.repository }}/demo:latest

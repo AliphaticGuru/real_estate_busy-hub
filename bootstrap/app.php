@@ -1,6 +1,8 @@
 <?php
 
+use App\Console\Commands\AppBuildInfoCommand;
 use App\Console\Commands\AppCreateAdminCommand;
+use App\Console\Commands\AppWaitForDbCommand;
 use App\Console\Commands\DemoSeedContentCommand;
 use App\Console\Commands\PreLaunchCheckCommand;
 use App\Http\Middleware\DemoHeaders;
@@ -28,7 +30,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(DemoHeaders::class);
     })
     ->withCommands([
+        AppBuildInfoCommand::class,
         AppCreateAdminCommand::class,
+        AppWaitForDbCommand::class,
         DemoSeedContentCommand::class,
         PreLaunchCheckCommand::class,
     ])
