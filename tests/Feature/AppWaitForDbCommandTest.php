@@ -46,6 +46,43 @@ class AppWaitForDbCommandTest extends TestCase
         $this->assertStringContainsString('database reachable at', Artisan::output());
     }
 
+    public function test_reachable_database_with_wrong_password_never_logs_it(): void
+    {
+        $config = config('database.connections.'.config('database.default'));
+        $config['password'] = 'WrongPass123';
+        config(['database.connections.migrate' => $config]);
+
+        $exitCode = Artisan::call('app:wait-for-db', ['--attempts' => 1, '--sleep' => 0]);
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringNotContainsString('WrongPass123', Artisan::output());
+    }
+
+    public function test_db_url_password_is_never_logged(): void
+    {
+        $config = config('database.connections.migrate');
+        $config['url'] = 'pgsql://busyhub:UrlPass123@nonexistent.invalid:5432/busy_hub';
+        config(['database.connections.migrate' => $config]);
+
+        $exitCode = Artisan::call('app:wait-for-db', ['--attempts' => 1, '--sleep' => 0]);
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringNotContainsString('UrlPass123', Artisan::output());
+        $this->assertStringNotContainsString('://busyhub:UrlPass123@', Artisan::output());
+    }
+
+    public function test_special_character_password_is_never_logged(): void
+    {
+        $config = config('database.connections.'.config('database.default'));
+        $config['password'] = 'P@ss:word/with%chars';
+        config(['database.connections.migrate' => $config]);
+
+        $exitCode = Artisan::call('app:wait-for-db', ['--attempts' => 1, '--sleep' => 0]);
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringNotContainsString('P@ss:word/with%chars', Artisan::output());
+    }
+
     public function test_release_script_logs_before_and_after_every_step(): void
     {
         $script = (string) file_get_contents(base_path('docker/demo/release.sh'));

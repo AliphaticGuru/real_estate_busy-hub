@@ -31,11 +31,7 @@ class AppWaitForDbCommand extends Command
 
                 return self::SUCCESS;
             } catch (Throwable $exception) {
-                $message = str_replace(["\r", "\n"], ' ', $exception->getMessage());
-
-                if ($password !== '') {
-                    $message = str_replace($password, '***', $message);
-                }
+                $message = $this->sanitize($exception->getMessage(), $config, $password);
 
                 $this->warn(sprintf(
                     'db wait %d/%d host=%s port=%s database=%s username=%s error=%s',
@@ -57,5 +53,26 @@ class AppWaitForDbCommand extends Command
         $this->error("database not reachable at {$host}:{$port}");
 
         return self::FAILURE;
+    }
+
+    /**
+     * Never let a configured password or a URL userinfo pair reach the logs.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    private function sanitize(string $message, array $config, string $password): string
+    {
+        $message = str_replace(["\r", "\n"], ' ', $message);
+
+        $secrets = array_filter([
+            $password,
+            (string) (parse_url((string) ($config['url'] ?? ''), PHP_URL_PASS) ?: ''),
+        ]);
+
+        foreach ($secrets as $secret) {
+            $message = str_replace((string) $secret, '***', $message);
+        }
+
+        return preg_replace('#://([^:/@]+):([^@/]+)@#', '://$1:***@', $message) ?? $message;
     }
 }
