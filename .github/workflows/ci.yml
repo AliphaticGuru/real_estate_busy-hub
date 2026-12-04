@@ -2,8 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   tests:
@@ -18,42 +20,68 @@ jobs:
           POSTGRES_PASSWORD: secret
         ports:
           - 5432:5432
-        options: >
+        options: >-
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
 
     env:
+      APP_NAME: Verifyhaus Afrika
       APP_ENV: testing
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:8000
+      APP_LOCALE: en
+      APP_FALLBACK_LOCALE: en
+      APP_FAKER_LOCALE: en_US
+      APP_MAINTENANCE_DRIVER: file
+      BCRYPT_ROUNDS: "4"
+      LOG_CHANNEL: stack
+      LOG_STACK: single
+      LOG_LEVEL: debug
       DB_CONNECTION: pgsql
       DB_HOST: 127.0.0.1
-      DB_PORT: 5432
+      DB_PORT: "5432"
       DB_DATABASE: busy_hub_testing
       DB_USERNAME: busyhub
       DB_PASSWORD: secret
-      CACHE_STORE: array
+      DB_URL: ""
+      DB_SSLMODE: disable
+      DB_EMULATE_PREPARES: "false"
+      DB_MIGRATE_HOST: 127.0.0.1
+      DB_MIGRATE_PORT: "5432"
+      DB_MIGRATE_DATABASE: busy_hub_testing
+      DB_MIGRATE_USERNAME: busyhub
+      DB_MIGRATE_PASSWORD: secret
+      DB_MIGRATE_SSLMODE: disable
       SESSION_DRIVER: array
+      CACHE_STORE: array
       QUEUE_CONNECTION: sync
-      MAIL_MAILER: array
       BROADCAST_CONNECTION: log
+      FILESYSTEM_DISK: local
+      MAIL_MAILER: array
+      MAIL_FROM_ADDRESS: no-reply@example.test
+      MAIL_FROM_NAME: Verifyhaus Afrika
+      PULSE_ENABLED: "false"
+      TELESCOPE_ENABLED: "false"
+      NIGHTWATCH_ENABLED: "false"
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6.1.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@2.40.0
         with:
-          php-version: '8.5'
+          php-version: "8.5"
           extensions: bcmath, ctype, dom, fileinfo, gd, intl, json, mbstring, openssl, pcntl, pdo, pdo_mysql, pdo_pgsql, xml, zip
           tools: composer
 
-      - name: Install Node.js 20
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: "22"
+          cache: npm
 
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
@@ -69,6 +97,9 @@ jobs:
 
       - name: Generate application key
         run: php artisan key:generate --force
+
+      - name: Check code style with Pint
+        run: ./vendor/bin/pint --test
 
       - name: Run test suite
         run: php artisan test

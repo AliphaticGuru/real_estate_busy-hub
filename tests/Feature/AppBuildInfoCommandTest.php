@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AppBuildInfoCommandTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_command_prints_the_baked_build_identity(): void
     {
         $path = base_path('.build-info');
