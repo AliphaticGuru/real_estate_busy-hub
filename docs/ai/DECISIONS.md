@@ -239,3 +239,11 @@
 - Reason: a bad DB password or unreachable host should be diagnosable without leaking credentials or hanging forever.
 - Build identity is baked into `.build-info` outside the web root and exposed only via `app:build-info` and release logs.
 - Reason: operators need provenance without publishing it to visitors or `/up`.
+
+## CI repair (branch `ci-fix`)
+- `AppBuildInfoCommandTest` now uses `RefreshDatabase` because it renders `/`, which queries `listings`; CI starts with an empty test database.
+- Reason: the test passed locally only because the dev database already had tables, so it depended on local state rather than its own setup.
+- `ci.yml` runs on every push and pull request with `permissions: contents: read`, full-version action pins, PHP 8.5 with the listed extensions, a Node 22 asset build, a Pint check and explicit app/DB/`DB_MIGRATE_*` environment variables; all original steps are kept.
+- Reason: the old workflow ran only on `main`, used Node 20, had no style check and left database/migration settings implicit.
+- The Postgres service is named `postgres`, published on `127.0.0.1:5432`, and the test database is `busy_hub_testing` in CI, `phpunit.xml` and `TestCase.php`.
+- Reason: job-level services are reached through published ports on the runner, and tests must never touch the dev database.
