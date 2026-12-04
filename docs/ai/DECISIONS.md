@@ -247,3 +247,13 @@
 - Reason: the old workflow ran only on `main`, used Node 20, had no style check and left database/migration settings implicit.
 - The Postgres service is named `postgres`, published on `127.0.0.1:5432`, and the test database is `busy_hub_testing` in CI, `phpunit.xml` and `TestCase.php`.
 - Reason: job-level services are reached through published ports on the runner, and tests must never touch the dev database.
+
+## CI follow-up (branch `ci-fix`)
+- The base `Tests\TestCase` uses `RefreshDatabase`; the per-class traits already present are kept.
+- Reason: no future test class can forget transactional isolation and must not depend on leftover schema.
+- The CI actions are pinned to full commit hashes with version comments, and the workflow has a `ci-<ref>` concurrency group with in-progress cancellation.
+- Reason: reproducible CI pins and cancellation of superseded runs for the same ref.
+
+## Agent guard (branch `ci-fix`)
+- Before reporting done, the suite is run against an empty testing database; tests must not depend on tables left by earlier runs.
+- Reason: a green suite on a dirty database hides schema-dependent tests.
