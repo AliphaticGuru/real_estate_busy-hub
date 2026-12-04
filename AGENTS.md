@@ -27,6 +27,7 @@ GitHub Actions. Deploy target: single VPS (Docker Compose + Caddy), later AWS/GC
 - Phase 1 scope only: listings + filters, partner profiles, consultation/inspection requests,
   fees and verification-process pages, blog. No chat, no payments yet.
 - Write tests (Pest or PHPUnit) for each feature; run them before declaring done.
+- Before reporting done, run the suite against an EMPTY testing database; tests must not depend on tables left by earlier runs.
 
 
 - Run `git fsck --full --no-reflogs` before starting a new checkpoint and after any crash, restart, or segmentation fault. Stop and report if it prints errors.
