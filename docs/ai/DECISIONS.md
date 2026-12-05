@@ -257,3 +257,9 @@
 ## Agent guard (branch `ci-fix`)
 - Before reporting done, the suite is run against an empty testing database; tests must not depend on tables left by earlier runs.
 - Reason: a green suite on a dirty database hides schema-dependent tests.
+
+## Deploy SHA validator (branch `deploy-fix`)
+- The SHA validator lives in `scripts/validate-sha.sh`; the Deploy workflow self-test and the server-side deploy call it, so there is one implementation.
+- Reason: the failed Deploy self-test proved duplicated inline validators can drift; one script keeps workflow and server behaviour in sync.
+- The self-test vectors treat `deadbeefdeadbeefdeadbeefdeadbeefdeadbeef` as valid (40 lowercase hex chars) and cover the reject cases; the validator regex was not changed.
+- Reason: the validator was correct and the test vector was wrong, so only the vectors needed correction.

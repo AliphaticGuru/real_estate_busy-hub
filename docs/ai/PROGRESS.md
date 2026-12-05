@@ -270,3 +270,11 @@ Checks: full suite **315 passed (1300 assertions)**, Pint PASS 146 files, Node 2
 - CI: [run #19](https://github.com/AliphaticGuru/real_estate_busy-hub/actions/runs/47335435665) on commit `39daa11` (branch `ci-fix`) concluded **success**; every step passed.
 
 - Handoff: CI repair is complete, green and pushed; stop. Nothing deployed and no Northflank work.
+
+## Deploy SHA validator (branch `deploy-fix`)
+- The Deploy run failed at the validator self-test because the "bad" vector `deadbeefdeadbeefdeadbeefdeadbeefdeadbeef` was a valid 40-character lowercase hex SHA; the validator was correct and the test vector was wrong; the regex was not loosened or tightened.
+- Extracted `scripts/validate-sha.sh` (exit 0 for a valid SHA, exit 1 otherwise, no input echo) and made `deploy.yml` and `scripts/deploy.sh` call it, so there is one implementation.
+- Added `tests/shell/validate-sha.test.sh` with accept vectors (`0123456789abcdef0123456789abcdef01234567`, `deadbeef` x5) and reject vectors (empty, 39 chars, 41 chars, uppercase hex, 40 chars with `g`, trailing newline, `$(id)`, `abc; rm -rf /`, spaces, `--help`); prints PASS/FAIL per vector, exits non-zero on failure.
+- CI runs the script as step `Run deploy SHA validator tests` before the suite; the Deploy workflow self-test now calls the same script (reject list contains no valid SHA).
+
+- CI: [run #20](https://github.com/AliphaticGuru/real_estate_busy-hub/actions/runs/47539352498) on commit `a9103a10f438441fb7b5181e46fe89b591cea6d8` (branch `deploy-fix`) concluded **success**; every step passed.
