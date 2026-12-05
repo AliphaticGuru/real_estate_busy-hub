@@ -59,22 +59,9 @@ jobs:
           SHA: ${{ steps.sha.outputs.sha }}
         run: |
           set -euo pipefail
-          VALID_SHA='^[0-9a-f]{40}$'
-          if ! printf '%s' "$SHA" | grep -Eq "$VALID_SHA"; then
+          bash tests/shell/validate-sha.test.sh
+          if ! bash scripts/validate-sha.sh "$SHA"; then
             echo "::error::refusing to continue: deploy SHA must be a 40 character hex commit SHA, got: ${SHA}"
-            exit 1
-          fi
-          bad_sha_rejected() {
-            if printf '%s' "$1" | grep -Eq "$VALID_SHA"; then
-              echo "::error::validator accepted a bad SHA: $1" >&2
-              return 1
-            fi
-            return 0
-          }
-          if bad_sha_rejected "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"; then
-            exit 1
-          fi
-          if bad_sha_rejected "abc123"; then
             exit 1
           fi
           echo "SHA validated: $SHA"

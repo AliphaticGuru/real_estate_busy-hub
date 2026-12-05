@@ -103,6 +103,9 @@ jobs:
       - name: Generate application key
         run: php artisan key:generate --force
 
+      - name: Run deploy SHA validator tests
+        run: bash tests/shell/validate-sha.test.sh
+
       - name: Check code style with Pint
         run: ./vendor/bin/pint --test
 

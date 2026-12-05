@@ -26,7 +26,7 @@ if [ -z "$NEW_SHA" ]; then
   exit 2
 fi
 
-if ! printf '%s' "$NEW_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+if ! bash "${APP_DIR}/scripts/validate-sha.sh" "$NEW_SHA"; then
   echo "deploy.sh: refusing invalid deploy SHA: '${NEW_SHA}' (expected a 40 character hex commit SHA)" >&2
   exit 2
 fi
