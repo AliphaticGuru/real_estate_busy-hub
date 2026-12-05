@@ -263,3 +263,11 @@
 - Reason: the failed Deploy self-test proved duplicated inline validators can drift; one script keeps workflow and server behaviour in sync.
 - The self-test vectors treat `deadbeefdeadbeefdeadbeefdeadbeefdeadbeef` as valid (40 lowercase hex chars) and cover the reject cases; the validator regex was not changed.
 - Reason: the validator was correct and the test vector was wrong, so only the vectors needed correction.
+
+## Deploy image prefix (branch `deploy-lowercase`)
+- The GHCR image prefix is computed once as `ghcr.io/${GITHUB_REPOSITORY,,}`, validated against `^ghcr\.io/[a-z0-9._/-]+$` plus an empty-segment structure check, and written to `$GITHUB_ENV`; all three image tags (app, caddy, demo, each `:<sha>` and `:latest`) use it, never `github.repository` directly.
+- Reason: GHCR rejects mixed-case repository names with `invalid tag ... repository name must be lowercase`; one resolved, validated prefix keeps workflow tags and the job summary in sync.
+
+## Deploy image prefix tests (branch `deploy-lowercase`)
+- `tests/shell/resolve-image-prefix.test.sh` covers mixed-case lowering and rejects invalid repositories (spaces, leading slash).
+- Reason: the lowercase fix is only safe if the resolve/validate logic and its vectors stay covered in CI before the suite.

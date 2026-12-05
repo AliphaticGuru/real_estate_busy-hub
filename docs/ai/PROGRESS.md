@@ -3,7 +3,7 @@
 Update this file at the end of every work session, before committing.
 
 ## Current focus
-CI repair follow-up on branch `ci-fix` (from `main`): base `Tests\TestCase` now uses `RefreshDatabase` (per-class traits kept), `ci.yml` actions pinned to full commit hashes with version comments and a CI concurrency group added; follow-up suite runs against an emptied `busy_hub_testing`, Pint/actionlint clean; CI run #19 green and pushed. No deploy or Northflank work; U3 not started.
+Deploy lowercase image prefix fix on branch `deploy-lowercase` (from `main`): GHCR image tags now use a lowercased `IMAGE_PREFIX`; new shared script `scripts/resolve-image-prefix.sh`, new shell test `tests/shell/resolve-image-prefix.test.sh`, CI step before the suite; checks green and CI run **47543271088** concluded **success**. No deploy, no Northflank work; next follow-up: the Deploy workflow run on `deploy-lowercase`.
 
 ## Checklist
 - [x] Laravel scaffolded
@@ -278,3 +278,15 @@ Checks: full suite **315 passed (1300 assertions)**, Pint PASS 146 files, Node 2
 - CI runs the script as step `Run deploy SHA validator tests` before the suite; the Deploy workflow self-test now calls the same script (reject list contains no valid SHA).
 
 - CI: [run #20](https://github.com/AliphaticGuru/real_estate_busy-hub/actions/runs/47539352498) on commit `a9103a10f438441fb7b5181e46fe89b591cea6d8` (branch `deploy-fix`) concluded **success**; every step passed.
+
+## Deploy lowercase image prefix (branch `deploy-lowercase`)
+- The Deploy run failed at `docker/build-push-action` with `invalid tag "ghcr.io/AliphaticGuru/real_estate_busy-hub/app:449c...": repository name must be lowercase`; the owner/repo part of the GHCR tag was mixed-case.
+- New shared script `scripts/resolve-image-prefix.sh` computes `IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}"`, validates it against `^ghcr\.io/[a-z0-9._/-]+$` plus an empty-segment structure check, exits 1 with a clear message when invalid, and echoes the prefix.
+- The Deploy workflow resolves the prefix once before any build (`Resolve Docker image prefix` step), writes it to `$GITHUB_ENV`, and uses `${{ env.IMAGE_PREFIX }}` for all three image tags (app, caddy, demo), each as `:<sha>` and `:latest`; no tag uses `github.repository` directly.
+- Added the job summary step listing the three full image references with the SHA tag.
+- New `tests/shell/resolve-image-prefix.test.sh` covers mixed-case lowering (`AliphaticGuru/real_estate_busy-hub` → `ghcr.io/aliphaticguru/real_estate_busy-hub`) and rejects a space and a leading slash; `ci.yml` runs it before the suite (after the deploy SHA validator tests).
+- Checks: actionlint exit 0, `bash -n` exit 0 on all shell scripts, both shell tests PASS/exit 0, full suite **318 passed (1307 assertions)** on empty test DB, Pint PASS, Node 22 build OK, prod compose config exit 0, fsck exit 0, status clean after commit.
+
+- CI: [run #47543271088](https://github.com/AliphaticGuru/real_estate_busy-hub/actions/runs/47543271088) on commit `16bd82f613e7b6e5f9983ef7e2b58ecdbc3909d7` (branch `deploy-lowercase`) concluded **success**; every step including the new prefix tests passed.
+
+- Handoff: deploy lowercase fix complete and pushed; stop. Nothing deployed and the Deploy workflow was not run.
