@@ -54,6 +54,13 @@ jobs:
         id: sha
         run: echo "sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
+      - name: Resolve Docker image prefix
+        run: |
+          set -euo pipefail
+          IMAGE_PREFIX="$(bash scripts/resolve-image-prefix.sh "${GITHUB_REPOSITORY}")"
+          echo "IMAGE_PREFIX=${IMAGE_PREFIX}" >> "$GITHUB_ENV"
+          echo "Resolved Docker image prefix: ${IMAGE_PREFIX}"
+
       - name: Validate deploy SHA
         env:
           SHA: ${{ steps.sha.outputs.sha }}
@@ -81,8 +88,8 @@ jobs:
             GIT_SHA=${{ steps.sha.outputs.sha }}
             BUILD_TIME=${{ steps.build_time.outputs.value }}
           tags: |
-            ${{ env.REGISTRY }}/${{ github.repository }}/app:${{ steps.sha.outputs.sha }}
-            ${{ env.REGISTRY }}/${{ github.repository }}/app:latest
+            ${{ env.IMAGE_PREFIX }}/app:${{ steps.sha.outputs.sha }}
+            ${{ env.IMAGE_PREFIX }}/app:latest
 
       - name: Build and push caddy image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -92,8 +99,8 @@ jobs:
           target: caddy
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ github.repository }}/caddy:${{ steps.sha.outputs.sha }}
-            ${{ env.REGISTRY }}/${{ github.repository }}/caddy:latest
+            ${{ env.IMAGE_PREFIX }}/caddy:${{ steps.sha.outputs.sha }}
+            ${{ env.IMAGE_PREFIX }}/caddy:latest
 
       - name: Build and push demo image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -106,8 +113,21 @@ jobs:
             GIT_SHA=${{ steps.sha.outputs.sha }}
             BUILD_TIME=${{ steps.build_time.outputs.value }}
           tags: |
-            ${{ env.REGISTRY }}/${{ github.repository }}/demo:${{ steps.sha.outputs.sha }}
-            ${{ env.REGISTRY }}/${{ github.repository }}/demo:latest
+            ${{ env.IMAGE_PREFIX }}/demo:${{ steps.sha.outputs.sha }}
+            ${{ env.IMAGE_PREFIX }}/demo:latest
+
+      - name: Job summary
+        run: |
+          set -euo pipefail
+          {
+            echo '### Deploy images'
+            echo
+            echo "- app: ${IMAGE_PREFIX}/app:${SHA}"
+            echo "- caddy: ${IMAGE_PREFIX}/caddy:${SHA}"
+            echo "- demo: ${IMAGE_PREFIX}/demo:${SHA}"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          SHA: ${{ steps.sha.outputs.sha }}
 
       - name: Verify deploy SHA is reachable from origin/main and CI passed
         if: ${{ inputs.dry_run != true }}
