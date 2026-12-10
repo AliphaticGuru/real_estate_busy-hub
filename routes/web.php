@@ -8,9 +8,20 @@ use App\Http\Controllers\ListingController;
 use App\Http\Controllers\ProfessionalController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\VerificationController;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome');
+
+Route::get('ready', function () {
+    try {
+        DB::select('SELECT 1');
+    } catch (Throwable $e) {
+        return response('', 503);
+    }
+
+    return response('', 200);
+})->name('ready');
 
 Route::get('listings', [ListingController::class, 'index'])->name('listings.index');
 Route::get('listings/{listing:slug}', [ListingController::class, 'show'])->name('listings.show');
