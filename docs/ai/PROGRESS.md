@@ -3,7 +3,7 @@
 Update this file at the end of every work session, before committing.
 
 ## Current focus
-Deploy lowercase image prefix fix on branch `deploy-lowercase` (from `main`): GHCR image tags now use a lowercased `IMAGE_PREFIX`; new shared script `scripts/resolve-image-prefix.sh`, new shell test `tests/shell/resolve-image-prefix.test.sh`, CI step before the suite; checks green and CI run **47543271088** concluded **success**. No deploy, no Northflank work; next follow-up: the Deploy workflow run on `deploy-lowercase`.
+Demo HTTPS/proxy fix on branch `demo-https-headers` (from `main`): Caddy now preserves the host ingress's forwarded headers, demo Laravel trusts only the Caddy loopback hop, and `APP_FORCE_HTTPS` keeps generated URLs on https; `/ready` is the recommended Northflank readiness check while `/up` stays liveness. Four commits pushed; CI run **48639025255** concluded **success**. No deploy or Northflank work applied; U3 not started.
 
 ## Checklist
 - [x] Laravel scaffolded
@@ -290,3 +290,15 @@ Checks: full suite **315 passed (1300 assertions)**, Pint PASS 146 files, Node 2
 - CI: [run #47543271088](https://github.com/AliphaticGuru/real_estate_busy-hub/actions/runs/47543271088) on commit `16bd82f613e7b6e5f9983ef7e2b58ecdbc3909d7` (branch `deploy-lowercase`) concluded **success**; every step including the new prefix tests passed.
 
 - Handoff: deploy lowercase fix complete and pushed; stop. Nothing deployed and the Deploy workflow was not run.
+
+## Demo HTTPS and proxy headers (branch `demo-https-headers`)
+- Reproduced the mixed-content bug locally behind an nginx reverse proxy that adds `X-Forwarded-Proto: https` and `X-Forwarded-For: 203.0.113.7`: raw home-page HTML had `http://127.0.0.1/build/assets/...` URLs and the temporary probe reported `scheme=http`, `secure=false`, `ip=172.21.0.4`. Caddy was replacing the ingress's forwarded headers before php-fpm saw them.
+- `Caddyfile.demo` now has global `servers { trusted_proxies static private_ranges }`, so Caddy keeps trusted ingress X-Forwarded-* values (original scheme and client address) and `php_fastcgi` passes them to Laravel. This is safe only while the container is reachable solely through the host ingress and the ingress connects from a private address (documented in `README.md` and `docs/ai/NORTHFLANK.md`).
+- Demo Laravel trusts only the Caddy-to-php-fpm loopback hop: `.env.demo.example` uses `TRUSTED_PROXIES=127.0.0.1` instead of `*`; `prelaunch:check --profile=demo` accepts that value, still warns for `*`, and now fails on a blank proxy list. `.env.demo.example` also sets `APP_FORCE_HTTPS=true` and `SESSION_SECURE_COOKIE=true`.
+- New `APP_FORCE_HTTPS` option (default false in `.env.example`, true in demo and production examples) drives `AppServiceProvider::applyForcedHttps()`: when APP_URL starts with `https://`, `URL::forceScheme('https')` keeps `asset()`, `route()` and `@vite` output https even for a request that arrives over plain HTTP. Tests cover both forced and unforced cases.
+- Added `GET /ready`: 200 with an empty body only when a trivial `SELECT 1` succeeds, otherwise 503 with an empty body. It is not in the sitemap and carries `noindex, nofollow` for the demo. Documented as the recommended Northflank readiness check; `/up` remains liveness. Tests cover success, failure, sitemap exclusion and noindex.
+- Re-proof behind the same proxy in the fresh clone: home assets `https://127.0.0.1/build/assets/...`; probe `{"scheme":"https","secure":true,"ip":"203.0.113.7",...}`; guest dashboard redirect `302 -> https://127.0.0.1/login`; both Set-Cookie headers include `secure`. Temporary probe removed; `git diff` and `routes/web.php` contain no probe code.
+- Checks in fresh clone: full suite **324 passed (1323 assertions)** on empty `busy_hub_testing`, random-order suite **324 passed (1323 assertions)**, Pint PASS, Node 22 build via Docker OK, prod compose config exit 0, actionlint exit 0, fsck exit 0, status clean after commits.
+- CI: [run #48639025255](https://github.com/AliphaticGuru/real_estate_busy-hub/actions/runs/48639025255) on head `4f2700508544d2d10b69ea6b564112a7e62d66e1` (branch `demo-https-headers`) concluded **success**; every step passed.
+
+- Handoff: demo HTTPS/proxy fix complete and pushed; stop. Nothing deployed and the Deploy workflow was not run.

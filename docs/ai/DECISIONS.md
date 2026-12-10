@@ -271,3 +271,13 @@
 ## Deploy image prefix tests (branch `deploy-lowercase`)
 - `tests/shell/resolve-image-prefix.test.sh` covers mixed-case lowering and rejects invalid repositories (spaces, leading slash).
 - Reason: the lowercase fix is only safe if the resolve/validate logic and its vectors stay covered in CI before the suite.
+
+## Demo HTTPS and proxy headers (branch `demo-https-headers`)
+- The demo container uses `TRUSTED_PROXIES=127.0.0.1`: with Caddy and php-fpm in one container, the only hop Laravel must trust is Caddy's loopback connection to php-fpm, not a Docker range or `*`.
+- Reason: trusting `*` lets any client spoof X-Forwarded-For and poison per-client throttle buckets; trusting loopback is the narrowest list that matches the demo topology.
+- `Caddyfile.demo` uses `servers { trusted_proxies static private_ranges }` so Caddy keeps the host ingress's original X-Forwarded-Proto/For instead of replacing them before php-fpm.
+- Reason: the host ingress terminates TLS and forwards plain HTTP; replacing the headers made Laravel see `http` and generated mixed-content asset URLs. Assume the ingress connects from a private address and that the container is reachable solely through it; if that assumption fails, use the exact ingress CIDR in both Caddy's trusted_proxies and `TRUSTED_PROXIES`.
+- `APP_FORCE_HTTPS=true` forces `https` generated URLs when APP_URL is `https`, as defence in depth behind a TLS-terminating ingress; false locally so `http://localhost` works.
+- Reason: a request that arrives over the container's plain HTTP port must not emit `http://` asset links on an https page.
+- `/ready` is the recommended Northflank readiness check (DB query, empty 200/503 body); `/up` stays liveness.
+- Reason: liveness confirms the process is up, readiness confirms the database path works; neither leaks details or gets indexed.
