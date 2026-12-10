@@ -100,6 +100,10 @@ class PreLaunchCheckCommand extends Command
                     $failures[] = 'DB_MIGRATE_'.strtoupper($key).' must be set for the demo migration connection.';
                 }
             }
+
+            if (blank((string) config('app.trusted_proxies'))) {
+                $failures[] = 'TRUSTED_PROXIES must be set for the demo profile (the Caddy-to-php-fpm hop, e.g. 127.0.0.1).';
+            }
         }
 
         if (

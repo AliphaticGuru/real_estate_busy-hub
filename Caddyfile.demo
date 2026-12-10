@@ -1,3 +1,14 @@
+# Global options: the demo container is only reachable through the host TLS
+# ingress, so Caddy may trust private ranges as proxies. With the host ingress
+# as the only trusted hop, Caddy keeps the ingress's X-Forwarded-* values (the
+# original scheme and client address) instead of replacing them before php-fpm.
+# Safe only while this container is reachable solely through the host ingress.
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
 :{$PORT:8080} {
 	encode zstd gzip
 
