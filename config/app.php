@@ -56,6 +56,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Forced HTTPS
+    |--------------------------------------------------------------------------
+    |
+    | When the application is served behind a TLS-terminating proxy (host
+    | ingress, Caddy) with APP_URL starting with https://, generated URLs can
+    | be forced to https so links, redirects and asset URLs never fall back to
+    | http. Mixed-content blocking then never kicks in for a secure page.
+    |
+    */
+
+    'force_https' => env('APP_FORCE_HTTPS', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

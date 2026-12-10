@@ -28,6 +28,8 @@ class AppServiceProvider extends ServiceProvider
     {
         DemoMailGuard::apply();
 
+        $this->applyForcedHttps();
+
         Password::defaults(function (): Password {
             $password = Password::min(10)
                 ->letters()
@@ -47,5 +49,15 @@ class AppServiceProvider extends ServiceProvider
             'professional' => Professional::class,
             'verification_check' => VerificationCheck::class,
         ]);
+    }
+
+    /**
+     * Force https URLs when the app is served behind TLS and opted in.
+     */
+    public function applyForcedHttps(): void
+    {
+        if (str_starts_with((string) config('app.url'), 'https://') && (bool) config('app.force_https')) {
+            $this->app['url']->forceScheme('https');
+        }
     }
 }
