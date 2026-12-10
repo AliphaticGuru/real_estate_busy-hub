@@ -98,7 +98,8 @@ Raw samples for 512m: `64.86MiB / 512MiB (12.67%)`, `64.98MiB (12.69%)`, `65.36M
 ### Service
 
 - One service built from the repository `Dockerfile`, target **`demo`**, context repo root, listening on `$PORT` (default 8080). Host ingress terminates TLS; the image runs plain HTTP only.
-- Health check: HTTP GET **`/up`** (Laravel health route, returns 200 after release script/migrations/caches and process start). Set the healthcheck **start period to at least 120 s**: locally the release script plus process start reached `/up` in **32 s at 0.2 vCPU** and **82 s at 0.1 vCPU**; a 120 s start period avoids a false unhealthy/restart loop during a cold start. The 120 s value is a local-measurement recommendation; the provider's configurable minimum is **unverified**.
+- Liveness: HTTP GET **`/up`** (Laravel health route, returns 200 after release script/migrations/caches and process start). Keep this as the container liveness probe. Set the healthcheck **start period to at least 120 s**: locally the release script plus process start reached `/up` in **32 s at 0.2 vCPU** and **82 s at 0.1 vCPU**; a 120 s start period avoids a false unhealthy/restart loop during a cold start. The 120 s value is a local-measurement recommendation; the provider's configurable minimum is **unverified**.
+- Readiness: HTTP GET **`/ready`** is the recommended Northflank health/readiness check once the database is connected. It returns **200 with an empty body** only when a trivial `SELECT 1` succeeds, otherwise **503 with an empty body** (no error details). It is not in the sitemap and carries `noindex, nofollow` for the demo. Use `/ready` for readiness and keep `/up` for liveness.
 - Start command: image `ENTRYPOINT /usr/local/bin/release.sh` (prelaunch demo check → `migrate --force --database=migrate` → cache config/routes/views → supervisord). Do not override it.
 - Resources: 0.2 vCPU / 512 MB starting point (local measurement above); scale only from observed metrics.
 
@@ -109,7 +110,7 @@ Raw samples for 512m: `64.86MiB / 512MiB (12.67%)`, `64.98MiB (12.69%)`, `65.36M
 - Deploy outside peak viewing hours and avoid deploying while an inquiry or verification email is being submitted (`QUEUE_CONNECTION=sync` sends inline).
 - Announce maintenance if a demo link will be shared during the deploy window.
 - Prefer image pulls over host-side rebuilds (see section on image delivery) to keep the window near the measured cold-start time.
-- Watch `/up` after deploy; do not assume "deploy finished" means "application healthy".
+- Watch `/up` for liveness and `/ready` for readiness after deploy; do not assume "deploy finished" means "application healthy".
 
 ### Postgres addon
 
@@ -127,7 +128,7 @@ Raw samples for 512m: `64.86MiB / 512MiB (12.67%)`, `64.98MiB (12.69%)`, `65.36M
 
 ### Environment / secrets (names only)
 
-`APP_KEY`, `APP_ENV`, `DEMO_MODE`, `DEMO_MAIL_ENABLED`, `APP_URL`, `PORT`, `LOG_CHANNEL`, `LOG_LEVEL`, `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_EMULATE_PREPARES`, `DB_SSLMODE`, `DB_MIGRATE_HOST`, `DB_MIGRATE_PORT`, `DB_MIGRATE_DATABASE`, `DB_MIGRATE_USERNAME`, `DB_MIGRATE_PASSWORD`, `DB_MIGRATE_SSLMODE`, `TRUSTED_PROXIES`, `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`, `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_TIMEOUT`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `GPG_RECIPIENT`, `S3_BUCKET`, `S3_ENDPOINT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `ADMIN_EMAIL`.
+`APP_KEY`, `APP_ENV`, `DEMO_MODE`, `DEMO_MAIL_ENABLED`, `APP_URL`, `APP_FORCE_HTTPS`, `PORT`, `LOG_CHANNEL`, `LOG_LEVEL`, `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_EMULATE_PREPARES`, `DB_SSLMODE`, `DB_MIGRATE_HOST`, `DB_MIGRATE_PORT`, `DB_MIGRATE_DATABASE`, `DB_MIGRATE_USERNAME`, `DB_MIGRATE_PASSWORD`, `DB_MIGRATE_SSLMODE`, `TRUSTED_PROXIES`, `SESSION_DRIVER`, `SESSION_LIFETIME`, `SESSION_SECURE_COOKIE`, `CACHE_STORE`, `QUEUE_CONNECTION`, `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_TIMEOUT`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `GPG_RECIPIENT`, `S3_BUCKET`, `S3_ENDPOINT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `ADMIN_EMAIL`.
 
 Secrets (never literal values in repo or docs): `APP_KEY`, `DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `MAIL_PASSWORD`, `GPG_RECIPIENT` (public key id is not secret but keep it in config), `AWS_SECRET_ACCESS_KEY`. `SESSION_SECURE_COOKIE=true` is set on the real host only (never in `.env.example`).
 
@@ -165,8 +166,9 @@ Any other SMTP provider works with its own documented `MAIL_*` values; the app h
 
 1. Add the custom domain in the host dashboard/CLI (**unverified** exact command), point its DNS CNAME/DNS target at the Northflank-provided hostname, and enable managed TLS (**unverified** whether included in the free pool).
 2. Set `APP_URL=https://<domain>` and `SESSION_SECURE_COOKIE=true`; redeploy.
-3. For the **first deploy only**, set `TRUSTED_PROXIES=*` so the app boots behind an unknown ingress; `prelaunch:check --profile=demo` will warn. Then measure: read the ingress egress ranges (`northflank list egress-ips`) and/or the `X-Forwarded-For` recorded by Laravel, and replace `*` with the exact comma-separated IP/CIDR list. If the value is `*` or empty, the production prelaunch profile fails. Do not leave `*` in place.
-4. Verify `GET /up` → 200, then a public page and a signed verification link through the TLS host.
+3. Set `APP_URL=https://<domain>`, `SESSION_SECURE_COOKIE=true` and `APP_FORCE_HTTPS=true`; redeploy. Forced https keeps generated asset and link URLs https even if a request arrives over the container's plain HTTP port.
+4. Set `TRUSTED_PROXIES=127.0.0.1` (the Caddy-to-php-fpm hop inside the demo container). `Caddyfile.demo` uses `servers { trusted_proxies static private_ranges }` so Caddy preserves the host ingress's `X-Forwarded-Proto`/`X-Forwarded-For` instead of replacing them before php-fpm sees them; php_fastcgi passes that original scheme and client address through. This is safe **only** while the container is reachable solely through the host ingress and the ingress connects from a private address — the assumption documented for this demo. `prelaunch:check --profile=demo` accepts `127.0.0.1` and warns for `*`; the production profile still fails on `*` or empty. If the ingress is public or the container becomes directly reachable, replace `private_ranges` with the exact ingress CIDR and add the same range to `TRUSTED_PROXIES`.
+5. Verify `GET /ready` → 200 and `GET /up` → 200, then a public page and a signed verification link through the TLS host; confirm the HTML references `https://` assets.
 
 ### Image delivery comparison
 
